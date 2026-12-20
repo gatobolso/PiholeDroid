@@ -506,9 +506,8 @@ private fun StatusSection(
 ) {
     when (status) {
         InstanceConnectionStatus.Unknown -> {
-            val cached = instance.lastKnownVersion
-            val label = if (cached != null) {
-                "Última versión: Core ${cached.coreLocal ?: "-"} · FTL ${cached.ftlLocal ?: "-"}"
+            val label = if (instance.lastConnectedAtEpochMs != null) {
+                "Conectado anteriormente"
             } else {
                 "Sin verificar todavía"
             }
@@ -568,12 +567,6 @@ private fun StatusSection(
                             disabledLabelColor = MaterialTheme.colorScheme.onSurface,
                             disabledLeadingIconContentColor = statusColor
                         )
-                    )
-
-                    Text(
-                        text = "FTL ${status.version.ftlLocal ?: "-"} · Core ${status.version.coreLocal ?: "-"}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 

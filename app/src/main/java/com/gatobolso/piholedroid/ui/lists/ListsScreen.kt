@@ -36,10 +36,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -95,7 +93,6 @@ fun ListsRoute(
     ListsContent(
         uiState = uiState,
         contentPadding = contentPadding,
-        onSelectSubTab = viewModel::selectSubTab,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onDomainTypeFilterChange = viewModel::onDomainTypeFilterChange,
         onDomainKindFilterChange = viewModel::onDomainKindFilterChange,
@@ -125,7 +122,6 @@ fun ListsRoute(
 fun ListsContent(
     uiState: ListsUiState,
     contentPadding: PaddingValues,
-    onSelectSubTab: (ListsSubTab) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onDomainTypeFilterChange: (DomainRuleType?) -> Unit,
     onDomainKindFilterChange: (DomainRuleKind?) -> Unit,
@@ -174,15 +170,6 @@ fun ListsContent(
             .padding(top = contentPadding.calculateTopPadding())
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            PrimaryTabRow(selectedTabIndex = uiState.subTab.ordinal) {
-                ListsSubTab.entries.forEach { tab ->
-                    Tab(
-                        selected = uiState.subTab == tab,
-                        onClick = { onSelectSubTab(tab) },
-                        text = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    )
-                }
-            }
 
             if (uiState.isLoading && uiState.snapshot == null) {
                 Box(
@@ -1471,7 +1458,6 @@ private fun ListsContentPreview() {
                 )
             ),
             contentPadding = PaddingValues(0.dp),
-            onSelectSubTab = {},
             onSearchQueryChange = {},
             onDomainTypeFilterChange = {},
             onDomainKindFilterChange = {},

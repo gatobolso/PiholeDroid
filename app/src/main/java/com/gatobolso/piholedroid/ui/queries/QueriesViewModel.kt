@@ -287,6 +287,21 @@ class QueriesViewModel(
         }
     }
 
+    fun openLiveLogs(source: LogSource) {
+        val sourceChanged = logSource.value != source
+        if (sourceChanged) {
+            logSource.value = source
+            lastNextId = null
+            lastPid = null
+            logLines.value = emptyList()
+        }
+        subTab.value = QueriesSubTab.LIVE_LOGS
+        if (sourceChanged || logLines.value.isEmpty()) {
+            fetchLogChunk(reset = true)
+        }
+        restartLogPollingIfActive()
+    }
+
     fun selectLogSource(source: LogSource) {
         if (logSource.value == source) return
         logSource.value = source

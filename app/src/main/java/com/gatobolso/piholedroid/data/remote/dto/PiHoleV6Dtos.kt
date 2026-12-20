@@ -2,6 +2,8 @@ package com.gatobolso.piholedroid.data.remote.dto
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 data class AuthRequestDto(
@@ -83,13 +85,16 @@ data class SystemInfoResponseDto(
 @Serializable
 data class SystemMetricsDto(
     val uptime: Long? = null,
+    val procs: Int? = null,
     val memory: SystemMemoryDto? = null,
-    val cpu: SystemCpuDto? = null
+    val cpu: SystemCpuDto? = null,
+    val ftl: SystemFtlUsageDto? = null
 )
 
 @Serializable
 data class SystemMemoryDto(
-    val ram: SystemRamDto? = null
+    val ram: SystemRamDto? = null,
+    val swap: SystemRamDto? = null
 )
 
 @Serializable
@@ -103,12 +108,154 @@ data class SystemRamDto(
 @Serializable
 data class SystemCpuDto(
     val nprocs: Int? = null,
+    @SerialName("%cpu")
+    val percentCpu: Double? = null,
     val load: SystemLoadDto? = null
+)
+
+@Serializable
+data class SystemFtlUsageDto(
+    @SerialName("%cpu")
+    val percentCpu: Double? = null,
+    @SerialName("%mem")
+    val percentMem: Double? = null
 )
 
 @Serializable
 data class SystemLoadDto(
     val raw: List<Double> = emptyList()
+)
+
+@Serializable
+data class HostInfoResponseDto(
+    val host: HostInfoDto? = null,
+    val took: Double? = null
+)
+
+@Serializable
+data class HostInfoDto(
+    val uname: HostUnameDto? = null,
+    val model: String? = null
+)
+
+@Serializable
+data class HostUnameDto(
+    val domainname: String? = null,
+    val machine: String? = null,
+    val nodename: String? = null,
+    val release: String? = null,
+    val sysname: String? = null,
+    val version: String? = null
+)
+
+@Serializable
+data class FtlInfoResponseDto(
+    val ftl: FtlInfoDto? = null,
+    val took: Double? = null
+)
+
+@Serializable
+data class FtlInfoDto(
+    val pid: Int? = null,
+    val uptime: Double? = null,
+    @SerialName("%mem")
+    val percentMem: Double? = null,
+    @SerialName("%cpu")
+    val percentCpu: Double? = null
+)
+
+@Serializable
+data class InfoMetricsResponseDto(
+    val metrics: MetricsContainerDto? = null,
+    val took: Double? = null
+)
+
+@Serializable
+data class MetricsContainerDto(
+    val dns: MetricsDnsDto? = null,
+    val dhcp: MetricsDhcpDto? = null
+)
+
+@Serializable
+data class MetricsDnsDto(
+    val cache: MetricsDnsCacheDto? = null,
+    val replies: MetricsDnsRepliesDto? = null
+)
+
+@Serializable
+data class MetricsDnsCacheDto(
+    val size: Long = 0L,
+    val inserted: Long = 0L,
+    val evicted: Long = 0L,
+    val expired: Long = 0L,
+    val immortal: Long = 0L,
+    val content: List<MetricsCacheTypeDto> = emptyList()
+)
+
+@Serializable
+data class MetricsCacheTypeDto(
+    val type: Int = 0,
+    val name: String = "",
+    val count: MetricsCacheCountDto? = null
+)
+
+@Serializable
+data class MetricsCacheCountDto(
+    val valid: Long = 0L,
+    val stale: Long = 0L
+)
+
+@Serializable
+data class MetricsDnsRepliesDto(
+    val forwarded: Long = 0L,
+    val unanswered: Long = 0L,
+    val local: Long = 0L,
+    val optimized: Long = 0L,
+    val auth: Long = 0L,
+    val sum: Long = 0L
+)
+
+@Serializable
+data class MetricsDhcpDto(
+    val ack: Long = 0L,
+    val nak: Long = 0L,
+    val decline: Long = 0L,
+    val offer: Long = 0L,
+    val discover: Long = 0L,
+    val inform: Long = 0L,
+    val request: Long = 0L,
+    val release: Long = 0L,
+    val noanswer: Long = 0L,
+    val bootp: Long = 0L,
+    val pxe: Long = 0L,
+    val leases: MetricsDhcpLeasesDto? = null
+)
+
+@Serializable
+data class MetricsDhcpLeasesDto(
+    @SerialName("allocated_4")
+    val allocated4: Long = 0L,
+    @SerialName("pruned_4")
+    val pruned4: Long = 0L,
+    @SerialName("allocated_6")
+    val allocated6: Long = 0L,
+    @SerialName("pruned_6")
+    val pruned6: Long = 0L
+)
+
+@Serializable
+data class NetworkGatewayResponseDto(
+    val gateway: List<NetworkGatewayDto> = emptyList(),
+    val took: Double? = null
+)
+
+@Serializable
+data class NetworkGatewayDto(
+    val family: String? = null,
+    @SerialName("interface")
+    val iface: String? = null,
+    val address: String? = null,
+    val local: List<String> = emptyList()
 )
 
 @Serializable
@@ -539,6 +686,13 @@ data class DnsConfigDto(
     val upstreams: List<String> = emptyList(),
     val dnssec: Boolean = false,
     val queryLogging: Boolean = true,
+    val listeningMode: String = "LOCAL",
+    @SerialName("interface")
+    val iface: String = "",
+    val domain: JsonElement? = null,
+    val expandHosts: Boolean = false,
+    val domainNeeded: Boolean = false,
+    val bogusPriv: Boolean = true,
     val hosts: List<String> = emptyList(),
     val cnameRecords: List<String> = emptyList()
 )
@@ -549,7 +703,13 @@ data class DhcpConfigDto(
     val start: String = "",
     val end: String = "",
     val router: String = "",
-    val leaseTime: String = ""
+    val netmask: String = "",
+    val leaseTime: String = "",
+    val ipv6: Boolean = false,
+    val rapidCommit: Boolean = false,
+    val multiDNS: Boolean = false,
+    val ignoreUnknownClients: Boolean = false,
+    val hosts: List<String> = emptyList()
 )
 
 @Serializable
@@ -586,7 +746,12 @@ data class PiHoleConfigPatchDto(
 data class DnsConfigPatchDto(
     val upstreams: List<String>? = null,
     val dnssec: Boolean? = null,
-    val queryLogging: Boolean? = null
+    val queryLogging: Boolean? = null,
+    val listeningMode: String? = null,
+    val domain: JsonElement? = null,
+    val expandHosts: Boolean? = null,
+    val domainNeeded: Boolean? = null,
+    val bogusPriv: Boolean? = null
 )
 
 @Serializable
@@ -595,7 +760,13 @@ data class DhcpConfigPatchDto(
     val start: String? = null,
     val end: String? = null,
     val router: String? = null,
-    val leaseTime: String? = null
+    val netmask: String? = null,
+    val leaseTime: String? = null,
+    val ipv6: Boolean? = null,
+    val rapidCommit: Boolean? = null,
+    val multiDNS: Boolean? = null,
+    val ignoreUnknownClients: Boolean? = null,
+    val hosts: List<String>? = null
 )
 
 @Serializable
@@ -613,4 +784,35 @@ data class WebserverApiConfigPatchDto(
 data class MiscConfigPatchDto(
     @SerialName("privacylevel")
     val privacyLevel: Int? = null
+)
+
+@Serializable
+data class NetworkInterfacesResponseDto(
+    val interfaces: List<NetworkInterfaceDto> = emptyList(),
+    val took: Double? = null
+)
+
+@Serializable
+data class NetworkInterfaceDto(
+    val name: String = "",
+    val type: String? = null,
+    val state: String? = null,
+    val carrier: Boolean? = null,
+    val speed: Long? = null,
+    val address: String? = null,
+    val flags: List<String> = emptyList(),
+    val addresses: List<JsonElement> = emptyList(),
+    val stats: JsonObject? = null
+)
+
+@Serializable
+data class SearchListsResponseDto(
+    val search: SearchPayloadDto? = null,
+    val took: Double? = null
+)
+
+@Serializable
+data class SearchPayloadDto(
+    val domains: List<DomainRuleDto> = emptyList(),
+    val gravity: List<JsonObject> = emptyList()
 )

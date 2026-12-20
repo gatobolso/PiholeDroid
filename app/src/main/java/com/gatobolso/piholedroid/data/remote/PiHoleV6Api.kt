@@ -15,17 +15,23 @@ import com.gatobolso.piholedroid.data.remote.dto.DomainBatchDeleteItemDto
 import com.gatobolso.piholedroid.data.remote.dto.DomainUpdateRequestDto
 import com.gatobolso.piholedroid.data.remote.dto.DomainWriteRequestDto
 import com.gatobolso.piholedroid.data.remote.dto.DomainsResponseDto
+import com.gatobolso.piholedroid.data.remote.dto.FtlInfoResponseDto
 import com.gatobolso.piholedroid.data.remote.dto.GroupWriteRequestDto
 import com.gatobolso.piholedroid.data.remote.dto.GroupsResponseDto
 import com.gatobolso.piholedroid.data.remote.dto.HistoryResponseDto
+import com.gatobolso.piholedroid.data.remote.dto.HostInfoResponseDto
 import com.gatobolso.piholedroid.data.remote.dto.InfoMessagesResponseDto
+import com.gatobolso.piholedroid.data.remote.dto.InfoMetricsResponseDto
 import com.gatobolso.piholedroid.data.remote.dto.ListBatchDeleteItemDto
 import com.gatobolso.piholedroid.data.remote.dto.ListCreateRequestDto
 import com.gatobolso.piholedroid.data.remote.dto.ListUpdateRequestDto
 import com.gatobolso.piholedroid.data.remote.dto.ListsResponseDto
 import com.gatobolso.piholedroid.data.remote.dto.LogTailResponseDto
 import com.gatobolso.piholedroid.data.remote.dto.NetworkDevicesResponseDto
+import com.gatobolso.piholedroid.data.remote.dto.NetworkGatewayResponseDto
+import com.gatobolso.piholedroid.data.remote.dto.NetworkInterfacesResponseDto
 import com.gatobolso.piholedroid.data.remote.dto.QueriesResponseDto
+import com.gatobolso.piholedroid.data.remote.dto.SearchListsResponseDto
 import com.gatobolso.piholedroid.data.remote.dto.SimpleBatchDeleteItemDto
 import com.gatobolso.piholedroid.data.remote.dto.StatsSummaryResponseDto
 import com.gatobolso.piholedroid.data.remote.dto.SystemInfoResponseDto
@@ -76,6 +82,21 @@ interface PiHoleV6Api {
     suspend fun getSystemInfo(
         @Header("X-FTL-SID") sid: String? = null
     ): Response<SystemInfoResponseDto>
+
+    @GET("api/info/host")
+    suspend fun getHostInfo(
+        @Header("X-FTL-SID") sid: String? = null
+    ): Response<HostInfoResponseDto>
+
+    @GET("api/info/ftl")
+    suspend fun getFtlInfo(
+        @Header("X-FTL-SID") sid: String? = null
+    ): Response<FtlInfoResponseDto>
+
+    @GET("api/info/metrics")
+    suspend fun getInfoMetrics(
+        @Header("X-FTL-SID") sid: String? = null
+    ): Response<InfoMetricsResponseDto>
 
     @GET("api/dns/blocking")
     suspend fun getBlockingStatus(
@@ -313,6 +334,25 @@ interface PiHoleV6Api {
         @Header("X-FTL-SID") sid: String? = null,
         @Query("max_devices") maxDevices: Int = 200
     ): Response<NetworkDevicesResponseDto>
+
+    @GET("api/network/interfaces")
+    suspend fun getNetworkInterfaces(
+        @Header("X-FTL-SID") sid: String? = null,
+        @Query("detailed") detailed: Boolean = true
+    ): Response<NetworkInterfacesResponseDto>
+
+    @GET("api/network/gateway")
+    suspend fun getNetworkGateway(
+        @Header("X-FTL-SID") sid: String? = null
+    ): Response<NetworkGatewayResponseDto>
+
+    @GET("api/search/{domain}")
+    suspend fun searchLists(
+        @Header("X-FTL-SID") sid: String? = null,
+        @Path("domain") domain: String,
+        @Query("N") maxResults: Int = 50,
+        @Query("partial") partial: Boolean = true
+    ): Response<SearchListsResponseDto>
 
     @DELETE("api/network/devices/{id}")
     suspend fun deleteNetworkDevice(

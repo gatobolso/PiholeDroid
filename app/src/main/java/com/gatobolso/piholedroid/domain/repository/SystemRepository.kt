@@ -1,10 +1,18 @@
 package com.gatobolso.piholedroid.domain.repository
 
+import com.gatobolso.piholedroid.domain.model.ListSearchResult
+import com.gatobolso.piholedroid.domain.model.NetworkInterfaceInfo
 import com.gatobolso.piholedroid.domain.model.PiHoleCoreSettings
 import com.gatobolso.piholedroid.domain.model.SystemOverviewSnapshot
 
 interface SystemRepository {
     suspend fun loadOverview(instanceId: String): Result<SystemOverviewSnapshot>
+    suspend fun loadNetworkInterfaces(instanceId: String): Result<List<NetworkInterfaceInfo>>
+    suspend fun searchLists(
+        instanceId: String,
+        domain: String,
+        partial: Boolean = true
+    ): Result<ListSearchResult>
 
     suspend fun addLocalHost(instanceId: String, ip: String, domain: String): Result<Unit>
     suspend fun deleteLocalHost(instanceId: String, rawEntry: String): Result<Unit>

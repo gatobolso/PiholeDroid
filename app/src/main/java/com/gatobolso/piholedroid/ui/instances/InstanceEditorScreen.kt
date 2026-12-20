@@ -388,7 +388,7 @@ private fun ConnectionTestResultCard(status: InstanceConnectionStatus) {
                             BlockingStatus.UNKNOWN -> "Estado de bloqueo desconocido"
                         }
                         Text(
-                            text = "Core ${status.version.coreLocal ?: "-"} · Web ${status.version.webLocal ?: "-"} · FTL ${status.version.ftlLocal ?: "-"}\n$blockingText",
+                            text = blockingText,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer
                         )

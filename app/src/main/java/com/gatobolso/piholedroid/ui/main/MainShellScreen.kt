@@ -12,13 +12,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SyncDisabled
 import androidx.compose.material3.DrawerValue
@@ -30,8 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -48,7 +42,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gatobolso.piholedroid.R
 import com.gatobolso.piholedroid.domain.model.BlockingStatus
 import com.gatobolso.piholedroid.domain.model.DomainRuleType
+import com.gatobolso.piholedroid.domain.model.PiHoleVersionSummary
 import com.gatobolso.piholedroid.domain.model.QueryStatusCategory
 import com.gatobolso.piholedroid.ui.dashboard.DashboardContent
 import com.gatobolso.piholedroid.ui.dashboard.DashboardViewModel
@@ -71,11 +65,11 @@ import com.gatobolso.piholedroid.ui.system.SystemSubTab
 import com.gatobolso.piholedroid.ui.system.SystemViewModel
 import kotlinx.coroutines.launch
 
-enum class MainTab(val label: String, val icon: ImageVector) {
-    PANEL("Panel", Icons.Default.Dashboard),
-    QUERIES("Consultas", Icons.Default.QueryStats),
-    LISTS("Listas", Icons.Default.FilterList),
-    SYSTEM("Sistema", Icons.Default.Settings)
+enum class MainTab {
+    PANEL,
+    QUERIES,
+    LISTS,
+    SYSTEM
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,6 +96,9 @@ fun MainShellRoute(
     BackHandler(enabled = drawerState.isOpen) {
         coroutineScope.launch { drawerState.close() }
     }
+    BackHandler(enabled = !drawerState.isOpen && currentTab != MainTab.PANEL) {
+        currentTab = MainTab.PANEL
+    }
 
     LaunchedEffect(dashboardState.userMessage) {
         val msg = dashboardState.userMessage
@@ -111,36 +108,109 @@ fun MainShellRoute(
         }
     }
 
-    val showMessage: (String) -> Unit = { message ->
-        coroutineScope.launch {
-            snackbarHostState.showSnackbar(message)
+    val showMessage: (String) -> Unit = remember(coroutineScope, snackbarHostState) {
+        { message ->
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(message)
+            }
         }
     }
 
-    val closeDrawerThen: (() -> Unit) -> Unit = { action ->
-        action()
-        coroutineScope.launch { drawerState.close() }
+    // Wait for the drawer close animation to finish before switching screens/triggering heavy work
+    // so the slide transition never competes with full-screen composition and layout.
+    val closeDrawerThen: (() -> Unit) -> Unit = remember(coroutineScope, drawerState) {
+        { action ->
+            coroutineScope.launch {
+                drawerState.close()
+                action()
+            }
+        }
     }
 
     val listsSnapshot = listsState.snapshot
-    val sidebarCounts = SidebarDrawerCounts(
-        groupsCount = listsSnapshot?.groups?.size,
-        clientsCount = listsSnapshot?.clients?.size,
-        allowDomainsCount = listsSnapshot?.domains?.count { it.type == DomainRuleType.ALLOW },
-        denyDomainsCount = listsSnapshot?.domains?.count { it.type == DomainRuleType.DENY },
-        domainsOnLists = dashboardState.snapshot?.summary?.domainsBeingBlocked,
-        listsCount = listsSnapshot?.lists?.size,
-        diagnosisCount = systemState.snapshot?.diagnosisMessages?.size ?: 0
-    )
+    val domainsOnLists = dashboardState.snapshot?.summary?.domainsBeingBlocked
+    val diagnosisCount = systemState.snapshot?.diagnosisMessages?.size ?: 0
+    val groupsCount = listsSnapshot?.groups?.size
+    val clientsCount = listsSnapshot?.clients?.size
+    val listsCount = listsSnapshot?.lists?.size
 
-    val sidebarStatus = SidebarStatusInfo(
-        instanceName = dashboardState.activeInstance?.name ?: "PiholeDroid",
-        blockingStatus = dashboardState.snapshot?.blocking?.status ?: BlockingStatus.UNKNOWN,
-        countdownSeconds = dashboardState.countdownSeconds,
-        queryFrequencyPerSec = dashboardState.snapshot?.summary?.queryFrequencyPerSec,
-        loadAverages = dashboardState.snapshot?.systemInfo?.loadAverages.orEmpty(),
-        memoryUsedPercent = dashboardState.snapshot?.systemInfo?.memoryUsedPercent
-    )
+    val sidebarCounts = remember(
+        groupsCount,
+        clientsCount,
+        listsSnapshot?.domains,
+        domainsOnLists,
+        listsCount,
+        diagnosisCount
+    ) {
+        val domains = listsSnapshot?.domains
+        var allowDomainsCount: Int? = null
+        var denyDomainsCount: Int? = null
+        if (domains != null) {
+            var allow = 0
+            var deny = 0
+            domains.forEach { rule ->
+                if (rule.type == DomainRuleType.ALLOW) allow++ else deny++
+            }
+            allowDomainsCount = allow
+            denyDomainsCount = deny
+        }
+        SidebarDrawerCounts(
+            groupsCount = groupsCount,
+            clientsCount = clientsCount,
+            allowDomainsCount = allowDomainsCount,
+            denyDomainsCount = denyDomainsCount,
+            domainsOnLists = domainsOnLists,
+            listsCount = listsCount,
+            diagnosisCount = diagnosisCount
+        )
+    }
+
+    val dashVersion = dashboardState.snapshot?.version
+    val sysRuntime = systemState.snapshot?.runtime
+    val lastKnownVersion = dashboardState.activeInstance?.lastKnownVersion
+    val activeVersion = remember(dashVersion, sysRuntime, lastKnownVersion) {
+        dashVersion
+            ?: sysRuntime?.let { runtime ->
+                if (runtime.coreVersion != null || runtime.ftlVersion != null || runtime.webVersion != null) {
+                    PiHoleVersionSummary(
+                        coreLocal = runtime.coreVersion,
+                        webLocal = runtime.webVersion,
+                        ftlLocal = runtime.ftlVersion
+                    )
+                } else {
+                    null
+                }
+            }
+            ?: lastKnownVersion
+    }
+
+    val blockingStatus = dashboardState.snapshot?.blocking?.status ?: BlockingStatus.UNKNOWN
+    val visibleCountdown = if (blockingStatus == BlockingStatus.DISABLED) {
+        dashboardState.countdownSeconds
+    } else {
+        null
+    }
+    val queryFreq = dashboardState.snapshot?.summary?.queryFrequencyPerSec
+    val loadAverages = dashboardState.snapshot?.systemInfo?.loadAverages.orEmpty()
+    val memoryUsedPercent = dashboardState.snapshot?.systemInfo?.memoryUsedPercent
+
+    val sidebarStatus = remember(
+        blockingStatus,
+        visibleCountdown,
+        queryFreq,
+        loadAverages,
+        memoryUsedPercent,
+        activeVersion
+    ) {
+        SidebarStatusInfo(
+            blockingStatus = blockingStatus,
+            countdownSeconds = visibleCountdown,
+            queryFrequencyPerSec = queryFreq,
+            loadAverages = loadAverages,
+            memoryUsedPercent = memoryUsedPercent,
+            version = activeVersion
+        )
+    }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -150,8 +220,10 @@ fun MainShellRoute(
                 counts = sidebarCounts,
                 currentTab = currentTab,
                 currentQueriesSubTab = queriesState.subTab,
+                currentLogSource = queriesState.logSource,
                 currentListsSubTab = listsState.subTab,
                 currentSystemSubTab = systemState.subTab,
+                currentSettingsSection = systemState.settingsSection,
                 onOpenDashboard = {
                     closeDrawerThen { currentTab = MainTab.PANEL }
                 },
@@ -161,9 +233,9 @@ fun MainShellRoute(
                         currentTab = MainTab.QUERIES
                     }
                 },
-                onOpenLiveLogs = {
+                onOpenLiveLogSource = { source ->
                     closeDrawerThen {
-                        queriesViewModel.selectSubTab(QueriesSubTab.LIVE_LOGS)
+                        queriesViewModel.openLiveLogs(source)
                         currentTab = MainTab.QUERIES
                     }
                 },
@@ -179,11 +251,10 @@ fun MainShellRoute(
                         currentTab = MainTab.SYSTEM
                     }
                 },
-                onRunGravity = {
+                onOpenSettingsSection = { section ->
                     closeDrawerThen {
-                        systemViewModel.selectSubTab(SystemSubTab.TOOLS)
+                        systemViewModel.openSettingsSection(section)
                         currentTab = MainTab.SYSTEM
-                        systemViewModel.runGravity()
                     }
                 },
                 onPauseBlocking = { seconds ->
@@ -197,9 +268,6 @@ fun MainShellRoute(
                 },
                 onResumeBlocking = {
                     closeDrawerThen { dashboardViewModel.resumeBlocking() }
-                },
-                onManageInstances = {
-                    closeDrawerThen { onManageInstances() }
                 }
             )
         }
@@ -237,15 +305,6 @@ fun MainShellRoute(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                dashboardState.activeInstance?.let { active ->
-                                    Text(
-                                        text = active.baseUrl,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
                             }
                             if (dashboardState.instances.isNotEmpty()) {
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -331,23 +390,8 @@ fun MainShellRoute(
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = "Actualizar")
                     }
-                    IconButton(onClick = onManageInstances) {
-                        Icon(Icons.Default.Hub, contentDescription = "Instancias")
-                    }
                 }
             )
-        },
-        bottomBar = {
-            NavigationBar {
-                MainTab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = currentTab == tab,
-                        onClick = { currentTab = tab },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    )
-                }
-            }
         }
     ) { innerPadding ->
         when (currentTab) {

@@ -110,8 +110,6 @@ import com.gatobolso.piholedroid.ui.theme.PiHoleDroidTheme
 import com.gatobolso.piholedroid.ui.theme.PiHoleGreen
 import com.gatobolso.piholedroid.ui.theme.PiHoleRed
 import java.text.NumberFormat
-import java.text.SimpleDateFormat
-import java.util.Date
 
 @Composable
 fun DashboardRoute(
@@ -275,9 +273,6 @@ fun DashboardScreen(
                         enabled = !uiState.isLoading && !uiState.isRefreshing && uiState.activeInstance != null
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = "Actualizar")
-                    }
-                    IconButton(onClick = onManageInstances) {
-                        Icon(Icons.Default.Hub, contentDescription = "Instancias")
                     }
                 }
             )
@@ -484,15 +479,6 @@ fun DashboardContent(
                             UpstreamsCard(
                                 upstreams = snapshot.upstreams,
                                 totalForwarded = snapshot.totalForwardedQueries
-                            )
-                        }
-                    }
-
-                    snapshot.version?.let { version ->
-                        item {
-                            VersionMatrixCard(
-                                version = version,
-                                gravityLastUpdateEpochSec = snapshot.summary.gravityLastUpdateEpochSec
                             )
                         }
                     }
@@ -1196,98 +1182,6 @@ private fun UpstreamsCard(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun VersionMatrixCard(
-    version: PiHoleVersionSummary,
-    gravityLastUpdateEpochSec: Long?
-) {
-    val locale = LocalLocale.current.platformLocale
-    val dateFormatter = remember(locale) { SimpleDateFormat("dd/MM/yyyy HH:mm", locale) }
-
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Sistema Pi-hole v6",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                if (version.hasUpdates) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Text(
-                            text = "Actualización disponible",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-
-            VersionRow("Core", version.coreLocal, version.coreRemote)
-            VersionRow("Web", version.webLocal, version.webRemote)
-            VersionRow("FTL", version.ftlLocal, version.ftlRemote)
-            if (!version.dockerLocal.isNullOrBlank()) {
-                VersionRow("Docker", version.dockerLocal, version.dockerRemote)
-            }
-            if (gravityLastUpdateEpochSec != null && gravityLastUpdateEpochSec > 0L) {
-                HorizontalDivider()
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Última actualización Gravity",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = dateFormatter.format(Date(gravityLastUpdateEpochSec * 1000L)),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun VersionRow(
-    name: String,
-    local: String?,
-    remote: String?
-) {
-    val hasUpdate = !local.isNullOrBlank() && !remote.isNullOrBlank() && local != remote
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            name,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = if (hasUpdate) "$local → $remote" else (local ?: "-"),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (hasUpdate) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (hasUpdate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-        )
     }
 }
 

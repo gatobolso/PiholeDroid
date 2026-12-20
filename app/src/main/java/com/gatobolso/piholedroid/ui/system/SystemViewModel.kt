@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.gatobolso.piholedroid.domain.model.CnameRecord
 import com.gatobolso.piholedroid.domain.model.DhcpLease
 import com.gatobolso.piholedroid.domain.model.DiagnosisMessage
+import com.gatobolso.piholedroid.domain.model.ListSearchResult
 import com.gatobolso.piholedroid.domain.model.LocalDnsHostRecord
 import com.gatobolso.piholedroid.domain.model.NetworkDevice
+import com.gatobolso.piholedroid.domain.model.NetworkInterfaceInfo
 import com.gatobolso.piholedroid.domain.model.PiHoleCoreSettings
 import com.gatobolso.piholedroid.domain.model.PiHoleInstance
 import com.gatobolso.piholedroid.domain.model.SystemOverviewSnapshot
@@ -23,15 +25,28 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class SystemSubTab(val label: String) {
-    LOCAL_DNS("DNS Local"),
-    NETWORK_DHCP("Red y DHCP"),
-    TOOLS("Herramientas"),
-    SETTINGS("Ajustes")
+    LOCAL_DNS("Local DNS Records"),
+    NETWORK_DHCP("Network"),
+    TOOLS("Pi-hole diagnosis"),
+    UPDATE_GRAVITY("Update Gravity"),
+    SEARCH_LISTS("Search Lists"),
+    INTERFACES("Interfaces"),
+    TELEPORTER("Teleporter"),
+    SETTINGS("Settings")
+}
+
+enum class SettingsSection(val label: String) {
+    SYSTEM("System"),
+    DNS("DNS"),
+    DHCP("DHCP"),
+    WEB_API("Web interface / API"),
+    PRIVACY("Privacy")
 }
 
 data class SystemUiState(
     val activeInstance: PiHoleInstance? = null,
     val subTab: SystemSubTab = SystemSubTab.LOCAL_DNS,
+    val settingsSection: SettingsSection = SettingsSection.SYSTEM,
     val snapshot: SystemOverviewSnapshot? = null,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
@@ -39,6 +54,14 @@ data class SystemUiState(
     val isRunningGravity: Boolean = false,
     val gravityOutputLog: String? = null,
     val pendingTeleporterExportBytes: ByteArray? = null,
+    val interfaces: List<NetworkInterfaceInfo> = emptyList(),
+    val isLoadingInterfaces: Boolean = false,
+    val interfacesError: String? = null,
+    val searchQuery: String = "",
+    val searchPartial: Boolean = true,
+    val isSearchingLists: Boolean = false,
+    val searchResult: ListSearchResult? = null,
+    val searchError: String? = null,
     val errorMessage: String? = null,
     val userMessage: String? = null
 ) {
@@ -47,6 +70,7 @@ data class SystemUiState(
         if (other !is SystemUiState) return false
         return activeInstance == other.activeInstance &&
             subTab == other.subTab &&
+            settingsSection == other.settingsSection &&
             snapshot == other.snapshot &&
             isLoading == other.isLoading &&
             isRefreshing == other.isRefreshing &&
@@ -54,6 +78,14 @@ data class SystemUiState(
             isRunningGravity == other.isRunningGravity &&
             gravityOutputLog == other.gravityOutputLog &&
             pendingTeleporterExportBytes.contentEquals(other.pendingTeleporterExportBytes) &&
+            interfaces == other.interfaces &&
+            isLoadingInterfaces == other.isLoadingInterfaces &&
+            interfacesError == other.interfacesError &&
+            searchQuery == other.searchQuery &&
+            searchPartial == other.searchPartial &&
+            isSearchingLists == other.isSearchingLists &&
+            searchResult == other.searchResult &&
+            searchError == other.searchError &&
             errorMessage == other.errorMessage &&
             userMessage == other.userMessage
     }
@@ -61,6 +93,7 @@ data class SystemUiState(
     override fun hashCode(): Int {
         var result = activeInstance?.hashCode() ?: 0
         result = 31 * result + subTab.hashCode()
+        result = 31 * result + settingsSection.hashCode()
         result = 31 * result + (snapshot?.hashCode() ?: 0)
         result = 31 * result + isLoading.hashCode()
         result = 31 * result + isRefreshing.hashCode()
@@ -68,6 +101,14 @@ data class SystemUiState(
         result = 31 * result + isRunningGravity.hashCode()
         result = 31 * result + (gravityOutputLog?.hashCode() ?: 0)
         result = 31 * result + (pendingTeleporterExportBytes?.contentHashCode() ?: 0)
+        result = 31 * result + interfaces.hashCode()
+        result = 31 * result + isLoadingInterfaces.hashCode()
+        result = 31 * result + (interfacesError?.hashCode() ?: 0)
+        result = 31 * result + searchQuery.hashCode()
+        result = 31 * result + searchPartial.hashCode()
+        result = 31 * result + isSearchingLists.hashCode()
+        result = 31 * result + (searchResult?.hashCode() ?: 0)
+        result = 31 * result + (searchError?.hashCode() ?: 0)
         result = 31 * result + (errorMessage?.hashCode() ?: 0)
         result = 31 * result + (userMessage?.hashCode() ?: 0)
         return result
@@ -80,6 +121,7 @@ class SystemViewModel(
 ) : ViewModel() {
 
     private val subTab = MutableStateFlow(SystemSubTab.LOCAL_DNS)
+    private val settingsSection = MutableStateFlow(SettingsSection.SYSTEM)
     private val snapshot = MutableStateFlow<SystemOverviewSnapshot?>(null)
     private val isLoading = MutableStateFlow(false)
     private val isRefreshing = MutableStateFlow(false)
@@ -87,12 +129,38 @@ class SystemViewModel(
     private val isRunningGravity = MutableStateFlow(false)
     private val gravityOutputLog = MutableStateFlow<String?>(null)
     private val pendingTeleporterExportBytes = MutableStateFlow<ByteArray?>(null)
+
+    private val interfaces = MutableStateFlow<List<NetworkInterfaceInfo>>(emptyList())
+    private val isLoadingInterfaces = MutableStateFlow(false)
+    private val interfacesError = MutableStateFlow<String?>(null)
+
+    private val searchQuery = MutableStateFlow("")
+    private val searchPartial = MutableStateFlow(true)
+    private val isSearchingLists = MutableStateFlow(false)
+    private val searchResult = MutableStateFlow<ListSearchResult?>(null)
+    private val searchError = MutableStateFlow<String?>(null)
+
     private val errorMessage = MutableStateFlow<String?>(null)
     private val userMessage = MutableStateFlow<String?>(null)
+
+    private val interfacesFlow = combine(
+        interfaces,
+        isLoadingInterfaces,
+        interfacesError
+    ) { list, loading, err -> Triple(list, loading, err) }
+
+    private val searchFlow = combine(
+        searchQuery,
+        searchPartial,
+        isSearchingLists,
+        searchResult,
+        searchError
+    ) { q, partial, searching, res, err -> SearchSlice(q, partial, searching, res, err) }
 
     val uiState: StateFlow<SystemUiState> = combine(
         instancesRepository.activeInstance,
         subTab,
+        settingsSection,
         snapshot,
         isLoading,
         isRefreshing,
@@ -100,21 +168,35 @@ class SystemViewModel(
         isRunningGravity,
         gravityOutputLog,
         pendingTeleporterExportBytes,
+        interfacesFlow,
+        searchFlow,
         errorMessage,
         userMessage
     ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val ifaceTriple = values[10] as Triple<List<NetworkInterfaceInfo>, Boolean, String?>
+        val searchSlice = values[11] as SearchSlice
         SystemUiState(
             activeInstance = values[0] as PiHoleInstance?,
             subTab = values[1] as SystemSubTab,
-            snapshot = values[2] as SystemOverviewSnapshot?,
-            isLoading = values[3] as Boolean,
-            isRefreshing = values[4] as Boolean,
-            isMutating = values[5] as Boolean,
-            isRunningGravity = values[6] as Boolean,
-            gravityOutputLog = values[7] as String?,
-            pendingTeleporterExportBytes = values[8] as ByteArray?,
-            errorMessage = values[9] as String?,
-            userMessage = values[10] as String?
+            settingsSection = values[2] as SettingsSection,
+            snapshot = values[3] as SystemOverviewSnapshot?,
+            isLoading = values[4] as Boolean,
+            isRefreshing = values[5] as Boolean,
+            isMutating = values[6] as Boolean,
+            isRunningGravity = values[7] as Boolean,
+            gravityOutputLog = values[8] as String?,
+            pendingTeleporterExportBytes = values[9] as ByteArray?,
+            interfaces = ifaceTriple.first,
+            isLoadingInterfaces = ifaceTriple.second,
+            interfacesError = ifaceTriple.third,
+            searchQuery = searchSlice.query,
+            searchPartial = searchSlice.partial,
+            isSearchingLists = searchSlice.searching,
+            searchResult = searchSlice.result,
+            searchError = searchSlice.error,
+            errorMessage = values[12] as String?,
+            userMessage = values[13] as String?
         )
     }.stateIn(
         scope = viewModelScope,
@@ -129,6 +211,10 @@ class SystemViewModel(
                 .collectLatest { active ->
                     snapshot.value = null
                     gravityOutputLog.value = null
+                    interfaces.value = emptyList()
+                    interfacesError.value = null
+                    searchResult.value = null
+                    searchError.value = null
                     if (active != null) {
                         loadInternal(instanceId = active.id, isPullRefresh = false)
                     } else {
@@ -140,12 +226,57 @@ class SystemViewModel(
 
     fun selectSubTab(tab: SystemSubTab) {
         subTab.value = tab
+        if (tab == SystemSubTab.INTERFACES && interfaces.value.isEmpty()) {
+            loadInterfaces()
+        }
+    }
+
+    fun openSettingsSection(section: SettingsSection) {
+        settingsSection.value = section
+        subTab.value = SystemSubTab.SETTINGS
     }
 
     fun refresh() {
         val id = uiState.value.activeInstance?.id ?: return
         viewModelScope.launch {
             loadInternal(instanceId = id, isPullRefresh = true)
+            if (subTab.value == SystemSubTab.INTERFACES) {
+                loadInterfacesInternal(id)
+            }
+        }
+    }
+
+    fun loadInterfaces() {
+        val id = uiState.value.activeInstance?.id ?: return
+        viewModelScope.launch {
+            loadInterfacesInternal(id)
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        searchQuery.value = query
+    }
+
+    fun toggleSearchPartial(partial: Boolean) {
+        searchPartial.value = partial
+    }
+
+    fun executeListSearch() {
+        val id = uiState.value.activeInstance?.id ?: return
+        val q = searchQuery.value.trim()
+        if (q.isEmpty()) {
+            searchError.value = "Introduce un dominio o término para buscar."
+            return
+        }
+        viewModelScope.launch {
+            isSearchingLists.value = true
+            searchError.value = null
+            val res = systemRepository.searchLists(id, q, partial = searchPartial.value)
+            isSearchingLists.value = false
+            res.fold(
+                onSuccess = { result -> searchResult.value = result },
+                onFailure = { err -> searchError.value = err.message ?: "Error al buscar en listas" }
+            )
         }
     }
 
@@ -291,6 +422,17 @@ class SystemViewModel(
         }
     }
 
+    private suspend fun loadInterfacesInternal(instanceId: String) {
+        isLoadingInterfaces.value = true
+        interfacesError.value = null
+        val res = systemRepository.loadNetworkInterfaces(instanceId)
+        isLoadingInterfaces.value = false
+        res.fold(
+            onSuccess = { list -> interfaces.value = list },
+            onFailure = { err -> interfacesError.value = err.message ?: "No se pudieron obtener las interfaces" }
+        )
+    }
+
     private suspend fun loadInternal(instanceId: String, isPullRefresh: Boolean) {
         if (isPullRefresh) {
             isRefreshing.value = true
@@ -320,6 +462,14 @@ class SystemViewModel(
             }
         )
     }
+
+    private data class SearchSlice(
+        val query: String,
+        val partial: Boolean,
+        val searching: Boolean,
+        val result: ListSearchResult?,
+        val error: String?
+    )
 
     class Factory(
         private val instancesRepository: InstancesRepository,

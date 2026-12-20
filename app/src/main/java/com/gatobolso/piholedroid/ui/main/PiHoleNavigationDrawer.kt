@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,22 +21,37 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.ArrowCircleDown
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.ContactPage
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.FilterNone
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lan
+import androidx.compose.material.icons.filled.ManageHistory
 import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Paid
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,20 +70,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gatobolso.piholedroid.R
 import com.gatobolso.piholedroid.domain.model.BlockingStatus
+import com.gatobolso.piholedroid.domain.model.LogSource
+import com.gatobolso.piholedroid.domain.model.PiHoleVersionSummary
 import com.gatobolso.piholedroid.ui.lists.ListsSubTab
 import com.gatobolso.piholedroid.ui.queries.QueriesSubTab
+import com.gatobolso.piholedroid.ui.system.SettingsSection
 import com.gatobolso.piholedroid.ui.system.SystemSubTab
 import com.gatobolso.piholedroid.ui.theme.PiHoleDroidTheme
 import java.text.NumberFormat
@@ -76,6 +92,7 @@ private val SidebarBg = Color(0xFF222D32)
 private val SidebarHeaderBg = Color(0xFF1A2226)
 private val SidebarActiveBg = Color(0xFF1E282C)
 private val SidebarSubmenuBg = Color(0xFF2C3B41)
+private val SidebarNestedSubmenuBg = Color(0xFF263338)
 private val SidebarAccentBlue = Color(0xFF3C8DBC)
 private val SidebarSectionText = Color(0xFF7B8E97)
 private val SidebarItemText = Color(0xFFB8C7CE)
@@ -96,12 +113,12 @@ data class SidebarDrawerCounts(
 )
 
 data class SidebarStatusInfo(
-    val instanceName: String,
     val blockingStatus: BlockingStatus,
     val countdownSeconds: Int?,
     val queryFrequencyPerSec: Double?,
     val loadAverages: List<Double>,
-    val memoryUsedPercent: Double?
+    val memoryUsedPercent: Double?,
+    val version: PiHoleVersionSummary? = null
 )
 
 @Composable
@@ -110,67 +127,59 @@ fun PiHoleDrawerSheet(
     counts: SidebarDrawerCounts,
     currentTab: MainTab,
     currentQueriesSubTab: QueriesSubTab,
+    currentLogSource: LogSource,
     currentListsSubTab: ListsSubTab,
     currentSystemSubTab: SystemSubTab,
+    currentSettingsSection: SettingsSection,
     onOpenDashboard: () -> Unit,
     onOpenQueryLog: () -> Unit,
-    onOpenLiveLogs: () -> Unit,
+    onOpenLiveLogSource: (LogSource) -> Unit,
     onOpenListsTab: (ListsSubTab) -> Unit,
     onOpenSystemTab: (SystemSubTab) -> Unit,
-    onRunGravity: () -> Unit,
+    onOpenSettingsSection: (SettingsSection) -> Unit,
     onPauseBlocking: (Int?) -> Unit,
     onOpenCustomPause: () -> Unit,
     onResumeBlocking: () -> Unit,
-    onManageInstances: () -> Unit
+    initialDnsControlExpanded: Boolean = false,
+    initialSettingsExpanded: Boolean = false,
+    initialToolsExpanded: Boolean = false,
+    initialTailLogsExpanded: Boolean = false
 ) {
     val locale = LocalLocale.current.platformLocale
     val nf = remember(locale) { NumberFormat.getIntegerInstance(locale) }
-    val uriHandler = LocalUriHandler.current
 
-    var dnsControlExpanded by rememberSaveable { mutableStateOf(false) }
-    var settingsExpanded by rememberSaveable { mutableStateOf(false) }
-    var toolsExpanded by rememberSaveable { mutableStateOf(false) }
+    var dnsControlExpanded by rememberSaveable { mutableStateOf(initialDnsControlExpanded) }
+    var settingsExpanded by rememberSaveable { mutableStateOf(initialSettingsExpanded) }
+    var toolsExpanded by rememberSaveable { mutableStateOf(initialToolsExpanded) }
+    var tailLogsExpanded by rememberSaveable { mutableStateOf(initialTailLogsExpanded) }
+
+    val inSettingsGroup = currentTab == MainTab.SYSTEM && (
+        currentSystemSubTab == SystemSubTab.SETTINGS ||
+            currentSystemSubTab == SystemSubTab.TELEPORTER ||
+            currentSystemSubTab == SystemSubTab.LOCAL_DNS
+        )
+
+    val inToolsGroup = (
+        currentTab == MainTab.SYSTEM && (
+            currentSystemSubTab == SystemSubTab.TOOLS ||
+                currentSystemSubTab == SystemSubTab.UPDATE_GRAVITY ||
+                currentSystemSubTab == SystemSubTab.SEARCH_LISTS ||
+                currentSystemSubTab == SystemSubTab.INTERFACES ||
+                currentSystemSubTab == SystemSubTab.NETWORK_DHCP
+            )
+        ) || (currentTab == MainTab.QUERIES && currentQueriesSubTab == QueriesSubTab.LIVE_LOGS)
 
     ModalDrawerSheet(
         drawerContainerColor = SidebarBg,
         drawerContentColor = SidebarItemText,
         modifier = Modifier.width(304.dp)
     ) {
+        Column(modifier = Modifier.fillMaxHeight()) {
         Column(
             modifier = Modifier
-                .fillMaxHeight()
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) {
-            // Top Pi-hole brand bar
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SidebarHeaderBg)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = Color(0xFF7EC8E3), fontWeight = FontWeight.Normal)) {
-                                append("Pi-")
-                            }
-                            withStyle(SpanStyle(color = Color(0xFF3C8DBC), fontWeight = FontWeight.Bold)) {
-                                append("hole")
-                            }
-                        },
-                        fontSize = 22.sp
-                    )
-                    Text(
-                        text = status.instanceName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SidebarSectionText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
             // Status block with Pi-hole logo + live metrics
             Row(
                 modifier = Modifier
@@ -189,20 +198,20 @@ fun PiHoleDrawerSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Estado",
+                        text = "Status",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
                     )
                     val (statusDotColor, statusLabel) = when (status.blockingStatus) {
-                        BlockingStatus.ENABLED -> BadgeGreen to "Activo"
+                        BlockingStatus.ENABLED -> BadgeGreen to "Active"
                         BlockingStatus.DISABLED -> {
                             val timer = status.countdownSeconds?.takeIf { it > 0 }?.let { sec ->
                                 " (${formatSidebarTimer(sec)})"
                             }.orEmpty()
-                            BadgeAmber to "Pausado$timer"
+                            BadgeAmber to "Paused$timer"
                         }
-                        BlockingStatus.UNKNOWN -> SidebarSectionText to "Desconectado"
+                        BlockingStatus.UNKNOWN -> SidebarSectionText to "Offline"
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -244,7 +253,7 @@ fun PiHoleDrawerSheet(
                         StatusMetricLine(
                             icon = Icons.Default.Storage,
                             tint = BadgeGreen,
-                            text = "Memoria: ${String.format(locale, "%.1f", mem)} %"
+                            text = "Memory usage: ${String.format(locale, "%.1f", mem)} %"
                         )
                     }
                 }
@@ -321,26 +330,46 @@ fun PiHoleDrawerSheet(
                 )
                 AnimatedVisibility(visible = dnsControlExpanded) {
                     Column(modifier = Modifier.background(SidebarSubmenuBg)) {
-                        SidebarSubItem("Indefinidamente") {
-                            dnsControlExpanded = false
-                            onPauseBlocking(null)
-                        }
-                        SidebarSubItem("10 segundos") {
-                            dnsControlExpanded = false
-                            onPauseBlocking(10)
-                        }
-                        SidebarSubItem("30 segundos") {
-                            dnsControlExpanded = false
-                            onPauseBlocking(30)
-                        }
-                        SidebarSubItem("5 minutos") {
-                            dnsControlExpanded = false
-                            onPauseBlocking(300)
-                        }
-                        SidebarSubItem("Personalizado...") {
-                            dnsControlExpanded = false
-                            onOpenCustomPause()
-                        }
+                        SidebarSubItem(
+                            icon = Icons.Default.AllInclusive,
+                            label = "Indefinitely",
+                            onClick = {
+                                dnsControlExpanded = false
+                                onPauseBlocking(null)
+                            }
+                        )
+                        SidebarSubItem(
+                            icon = Icons.Default.Schedule,
+                            label = "For 10 seconds",
+                            onClick = {
+                                dnsControlExpanded = false
+                                onPauseBlocking(10)
+                            }
+                        )
+                        SidebarSubItem(
+                            icon = Icons.Default.Schedule,
+                            label = "For 30 seconds",
+                            onClick = {
+                                dnsControlExpanded = false
+                                onPauseBlocking(30)
+                            }
+                        )
+                        SidebarSubItem(
+                            icon = Icons.Default.Schedule,
+                            label = "For 5 minutes",
+                            onClick = {
+                                dnsControlExpanded = false
+                                onPauseBlocking(300)
+                            }
+                        )
+                        SidebarSubItem(
+                            icon = Icons.Default.ManageHistory,
+                            label = "Custom time",
+                            onClick = {
+                                dnsControlExpanded = false
+                                onOpenCustomPause()
+                            }
+                        )
                     }
                 }
             }
@@ -351,31 +380,62 @@ fun PiHoleDrawerSheet(
                 icon = Icons.Default.Settings,
                 label = "Settings",
                 expanded = settingsExpanded,
-                selected = currentTab == MainTab.SYSTEM &&
-                    (currentSystemSubTab == SystemSubTab.LOCAL_DNS || currentSystemSubTab == SystemSubTab.SETTINGS),
+                selected = inSettingsGroup,
                 onToggle = { settingsExpanded = !settingsExpanded }
             )
             AnimatedVisibility(visible = settingsExpanded) {
                 Column(modifier = Modifier.background(SidebarSubmenuBg)) {
                     SidebarSubItem(
+                        icon = Icons.Default.Info,
+                        label = "System",
+                        selected = currentTab == MainTab.SYSTEM &&
+                            currentSystemSubTab == SystemSubTab.SETTINGS &&
+                            currentSettingsSection == SettingsSection.SYSTEM,
+                        onClick = { onOpenSettingsSection(SettingsSection.SYSTEM) }
+                    )
+                    SidebarSubItem(
+                        icon = Icons.Default.Dns,
+                        label = "DNS",
+                        selected = currentTab == MainTab.SYSTEM &&
+                            currentSystemSubTab == SystemSubTab.SETTINGS &&
+                            currentSettingsSection == SettingsSection.DNS,
+                        onClick = { onOpenSettingsSection(SettingsSection.DNS) }
+                    )
+                    SidebarSubItem(
+                        icon = Icons.Default.Lan,
+                        label = "DHCP",
+                        selected = currentTab == MainTab.SYSTEM &&
+                            currentSystemSubTab == SystemSubTab.SETTINGS &&
+                            currentSettingsSection == SettingsSection.DHCP,
+                        onClick = { onOpenSettingsSection(SettingsSection.DHCP) }
+                    )
+                    SidebarSubItem(
+                        icon = Icons.Default.FilterNone,
+                        label = "Web interface / API",
+                        selected = currentTab == MainTab.SYSTEM &&
+                            currentSystemSubTab == SystemSubTab.SETTINGS &&
+                            currentSettingsSection == SettingsSection.WEB_API,
+                        onClick = { onOpenSettingsSection(SettingsSection.WEB_API) }
+                    )
+                    SidebarSubItem(
+                        icon = Icons.Default.Visibility,
+                        label = "Privacy",
+                        selected = currentTab == MainTab.SYSTEM &&
+                            currentSystemSubTab == SystemSubTab.SETTINGS &&
+                            currentSettingsSection == SettingsSection.PRIVACY,
+                        onClick = { onOpenSettingsSection(SettingsSection.PRIVACY) }
+                    )
+                    SidebarSubItem(
+                        icon = Icons.Default.UploadFile,
+                        label = "Teleporter",
+                        selected = currentTab == MainTab.SYSTEM && currentSystemSubTab == SystemSubTab.TELEPORTER,
+                        onClick = { onOpenSystemTab(SystemSubTab.TELEPORTER) }
+                    )
+                    SidebarSubItem(
+                        icon = Icons.Default.ContactPage,
                         label = "Local DNS Records",
                         selected = currentTab == MainTab.SYSTEM && currentSystemSubTab == SystemSubTab.LOCAL_DNS,
                         onClick = { onOpenSystemTab(SystemSubTab.LOCAL_DNS) }
-                    )
-                    SidebarSubItem(
-                        label = "DHCP & Network",
-                        selected = currentTab == MainTab.SYSTEM && currentSystemSubTab == SystemSubTab.NETWORK_DHCP,
-                        onClick = { onOpenSystemTab(SystemSubTab.NETWORK_DHCP) }
-                    )
-                    SidebarSubItem(
-                        label = "All Settings",
-                        selected = currentTab == MainTab.SYSTEM && currentSystemSubTab == SystemSubTab.SETTINGS,
-                        onClick = { onOpenSystemTab(SystemSubTab.SETTINGS) }
-                    )
-                    SidebarSubItem(
-                        label = "Pi-hole Instances",
-                        selected = false,
-                        onClick = onManageInstances
                     )
                 }
             }
@@ -384,50 +444,134 @@ fun PiHoleDrawerSheet(
                 icon = Icons.Default.Build,
                 label = "Tools",
                 expanded = toolsExpanded,
-                selected = (currentTab == MainTab.SYSTEM && currentSystemSubTab == SystemSubTab.TOOLS) ||
-                    (currentTab == MainTab.QUERIES && currentQueriesSubTab == QueriesSubTab.LIVE_LOGS),
+                selected = inToolsGroup,
                 badge = counts.diagnosisCount.takeIf { it > 0 }?.let { SidebarBadge(it.toString(), BadgeAmber, isCircle = true) },
                 onToggle = { toolsExpanded = !toolsExpanded }
             )
             AnimatedVisibility(visible = toolsExpanded) {
                 Column(modifier = Modifier.background(SidebarSubmenuBg)) {
                     SidebarSubItem(
+                        icon = Icons.Default.MonitorHeart,
                         label = "Pi-hole diagnosis",
                         selected = currentTab == MainTab.SYSTEM && currentSystemSubTab == SystemSubTab.TOOLS,
                         badge = counts.diagnosisCount.takeIf { it > 0 }?.let { SidebarBadge(it.toString(), BadgeAmber, isCircle = true) },
                         onClick = { onOpenSystemTab(SystemSubTab.TOOLS) }
                     )
                     SidebarSubItem(
+                        icon = Icons.AutoMirrored.Filled.FormatListBulleted,
+                        label = "Tail log files",
+                        selected = currentTab == MainTab.QUERIES && currentQueriesSubTab == QueriesSubTab.LIVE_LOGS,
+                        expanded = tailLogsExpanded,
+                        onClick = { tailLogsExpanded = !tailLogsExpanded }
+                    )
+                    AnimatedVisibility(visible = tailLogsExpanded) {
+                        Column(modifier = Modifier.background(SidebarNestedSubmenuBg)) {
+                            SidebarSubItem(
+                                icon = Icons.Default.Description,
+                                label = "pihole.log",
+                                selected = currentTab == MainTab.QUERIES &&
+                                    currentQueriesSubTab == QueriesSubTab.LIVE_LOGS &&
+                                    currentLogSource == LogSource.DNSMASQ,
+                                indentStart = 44.dp,
+                                onClick = { onOpenLiveLogSource(LogSource.DNSMASQ) }
+                            )
+                            SidebarSubItem(
+                                icon = Icons.Default.Terminal,
+                                label = "FTL.log",
+                                selected = currentTab == MainTab.QUERIES &&
+                                    currentQueriesSubTab == QueriesSubTab.LIVE_LOGS &&
+                                    currentLogSource == LogSource.FTL,
+                                indentStart = 44.dp,
+                                onClick = { onOpenLiveLogSource(LogSource.FTL) }
+                            )
+                            SidebarSubItem(
+                                icon = Icons.AutoMirrored.Filled.Article,
+                                label = "webserver.log",
+                                selected = currentTab == MainTab.QUERIES &&
+                                    currentQueriesSubTab == QueriesSubTab.LIVE_LOGS &&
+                                    currentLogSource == LogSource.WEBSERVER,
+                                indentStart = 44.dp,
+                                onClick = { onOpenLiveLogSource(LogSource.WEBSERVER) }
+                            )
+                        }
+                    }
+                    SidebarSubItem(
+                        icon = Icons.Default.ArrowCircleDown,
                         label = "Update Gravity",
-                        onClick = onRunGravity
+                        selected = currentTab == MainTab.SYSTEM && currentSystemSubTab == SystemSubTab.UPDATE_GRAVITY,
+                        onClick = { onOpenSystemTab(SystemSubTab.UPDATE_GRAVITY) }
                     )
                     SidebarSubItem(
+                        icon = Icons.Default.Search,
+                        label = "Search Lists",
+                        selected = currentTab == MainTab.SYSTEM && currentSystemSubTab == SystemSubTab.SEARCH_LISTS,
+                        onClick = { onOpenSystemTab(SystemSubTab.SEARCH_LISTS) }
+                    )
+                    SidebarSubItem(
+                        icon = Icons.Default.Wifi,
+                        label = "Interfaces",
+                        selected = currentTab == MainTab.SYSTEM && currentSystemSubTab == SystemSubTab.INTERFACES,
+                        onClick = { onOpenSystemTab(SystemSubTab.INTERFACES) }
+                    )
+                    SidebarSubItem(
+                        icon = Icons.Default.Lan,
                         label = "Network",
                         selected = currentTab == MainTab.SYSTEM && currentSystemSubTab == SystemSubTab.NETWORK_DHCP,
                         onClick = { onOpenSystemTab(SystemSubTab.NETWORK_DHCP) }
                     )
-                    SidebarSubItem(
-                        label = "Tail pihole.log / FTL",
-                        selected = currentTab == MainTab.QUERIES && currentQueriesSubTab == QueriesSubTab.LIVE_LOGS,
-                        onClick = onOpenLiveLogs
-                    )
-                    SidebarSubItem(
-                        label = "Teleporter",
-                        onClick = { onOpenSystemTab(SystemSubTab.TOOLS) }
-                    )
                 }
             }
 
-            // DONATE
-            SidebarSectionHeader("DONATE")
-            SidebarNavItem(
-                icon = Icons.Default.Paid,
-                label = "Donate",
-                selected = false,
-                onClick = { uriHandler.openUri("https://pi-hole.net/donate/") }
-            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        status.version?.let { version ->
+            SidebarVersionFooter(version = version)
+        }
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.height(20.dp))
+@Composable
+private fun SidebarVersionFooter(version: PiHoleVersionSummary) {
+    val entries = listOfNotNull(
+        version.coreLocal?.takeIf { it.isNotBlank() }?.let { Triple("Core", it, version.coreRemote) },
+        version.ftlLocal?.takeIf { it.isNotBlank() }?.let { Triple("FTL", it, version.ftlRemote) },
+        version.webLocal?.takeIf { it.isNotBlank() }?.let { Triple("Web", it, version.webRemote) }
+    )
+    if (entries.isEmpty()) return
+
+    HorizontalDivider(color = SidebarDividerColor)
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SidebarHeaderBg)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        entries.forEach { (name, local, remote) ->
+            val hasUpdate = !remote.isNullOrBlank() && remote != local
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = SidebarSectionText
+                )
+                Text(
+                    text = if (hasUpdate) "$local→$remote" else local,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color = if (hasUpdate) SidebarAccentBlue else SidebarItemText,
+                    fontWeight = if (hasUpdate) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -592,28 +736,54 @@ private fun SidebarExpandableItem(
 
 @Composable
 private fun SidebarSubItem(
+    icon: ImageVector,
     label: String,
     selected: Boolean = false,
     badge: SidebarBadge? = null,
+    expanded: Boolean? = null,
+    indentStart: Dp = 28.dp,
     onClick: () -> Unit
 ) {
+    val contentTint = if (selected) Color.White else SidebarItemText
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(start = 46.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
+            .padding(start = indentStart, end = 14.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentTint,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
         Text(
-            text = "•  $label",
+            text = label,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) Color.White else SidebarItemText,
+            color = contentTint,
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        badge?.let { SidebarBadgeChip(it) }
+        badge?.let {
+            SidebarBadgeChip(it)
+            if (expanded != null) Spacer(modifier = Modifier.width(8.dp))
+        }
+        if (expanded != null) {
+            Icon(
+                imageVector = if (expanded) {
+                    Icons.Default.KeyboardArrowDown
+                } else {
+                    Icons.AutoMirrored.Filled.KeyboardArrowLeft
+                },
+                contentDescription = null,
+                tint = SidebarItemText,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 
@@ -646,12 +816,19 @@ private fun PiHoleDrawerPreview() {
     PiHoleDroidTheme {
         PiHoleDrawerSheet(
             status = SidebarStatusInfo(
-                instanceName = "Casa · Raspberry Pi 5",
                 blockingStatus = BlockingStatus.ENABLED,
                 countdownSeconds = null,
                 queryFrequencyPerSec = 8.0 / 60.0,
                 loadAverages = listOf(0.0, 0.0, 0.0),
-                memoryUsedPercent = 12.9
+                memoryUsedPercent = 12.9,
+                version = PiHoleVersionSummary(
+                    coreLocal = "v6.4.3",
+                    coreRemote = "v6.4.3",
+                    webLocal = "v6.6",
+                    webRemote = "v6.6",
+                    ftlLocal = "v6.7",
+                    ftlRemote = "v6.7.1"
+                )
             ),
             counts = SidebarDrawerCounts(
                 groupsCount = 2,
@@ -664,18 +841,71 @@ private fun PiHoleDrawerPreview() {
             ),
             currentTab = MainTab.PANEL,
             currentQueriesSubTab = QueriesSubTab.QUERY_LOG,
+            currentLogSource = LogSource.DNSMASQ,
             currentListsSubTab = ListsSubTab.GROUPS,
-            currentSystemSubTab = SystemSubTab.TOOLS,
+            currentSystemSubTab = SystemSubTab.SETTINGS,
+            currentSettingsSection = SettingsSection.DNS,
             onOpenDashboard = {},
             onOpenQueryLog = {},
-            onOpenLiveLogs = {},
+            onOpenLiveLogSource = {},
             onOpenListsTab = {},
             onOpenSystemTab = {},
-            onRunGravity = {},
+            onOpenSettingsSection = {},
+            onPauseBlocking = {},
+            onOpenCustomPause = {},
+            onResumeBlocking = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PiHoleDrawerExpandedPreview() {
+    PiHoleDroidTheme {
+        PiHoleDrawerSheet(
+            status = SidebarStatusInfo(
+                blockingStatus = BlockingStatus.ENABLED,
+                countdownSeconds = null,
+                queryFrequencyPerSec = 8.0 / 60.0,
+                loadAverages = listOf(0.0, 0.0, 0.0),
+                memoryUsedPercent = 12.9,
+                version = PiHoleVersionSummary(
+                    coreLocal = "v6.4.3",
+                    coreRemote = "v6.4.3",
+                    webLocal = "v6.6",
+                    webRemote = "v6.6",
+                    ftlLocal = "v6.7",
+                    ftlRemote = "v6.7.1"
+                )
+            ),
+            counts = SidebarDrawerCounts(
+                groupsCount = 2,
+                clientsCount = 0,
+                allowDomainsCount = 2,
+                denyDomainsCount = 2,
+                domainsOnLists = 2036348L,
+                listsCount = 35,
+                diagnosisCount = 5
+            ),
+            currentTab = MainTab.SYSTEM,
+            currentQueriesSubTab = QueriesSubTab.QUERY_LOG,
+            currentLogSource = LogSource.DNSMASQ,
+            currentListsSubTab = ListsSubTab.GROUPS,
+            currentSystemSubTab = SystemSubTab.SETTINGS,
+            currentSettingsSection = SettingsSection.DNS,
+            onOpenDashboard = {},
+            onOpenQueryLog = {},
+            onOpenLiveLogSource = {},
+            onOpenListsTab = {},
+            onOpenSystemTab = {},
+            onOpenSettingsSection = {},
             onPauseBlocking = {},
             onOpenCustomPause = {},
             onResumeBlocking = {},
-            onManageInstances = {}
+            initialDnsControlExpanded = true,
+            initialSettingsExpanded = true,
+            initialToolsExpanded = true,
+            initialTailLogsExpanded = true
         )
     }
 }
