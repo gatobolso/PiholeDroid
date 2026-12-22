@@ -20,4 +20,5 @@ Primera versión de PiholeDroid (`versionName` `1.0`, `versionCode` `1`).
 - Configuración completa de *Settings → System*, *DNS* y *DHCP* (modos *Basic / Expert*), incluyendo concesiones activas con búsqueda/paginación y reservas estáticas (`dhcp.hosts`).
 - Actualización de Gravity, reinicio de DNS, vaciado de logs/red y avisos de diagnóstico.
 - Copias de seguridad con Teleporter y edición de los ajustes de Pi-hole.
+- Configuración de firma de *release* mediante `keystore.properties` (archivos `*.jks`, `*.keystore` y `keystore.properties` ignorados en Git) y artefactos `app-release.apk` (firmado) y `app-debug.apk` adjuntos a la release.
 - Licencia MIT y aviso de licencia del logotipo de Pi-hole.
